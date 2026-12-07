@@ -10,9 +10,9 @@ import {
 import { useState } from "react";
 import { TbX } from "react-icons/tb";
 
+import { addProxy } from "@/app/api/apiGet";
 import { useAppStore } from "@/app/store/AppStoreProvider";
 import { TablerIcon } from "@/lib/tabler-icon";
-import { manageOriginUrl } from "@/lib/heatmap-api";
 import { PortalButton } from "@/components/portal/portal-button";
 import { PortalIconButton } from "@/components/portal/portal-icon-button";
 import { pageTitleToProxyType } from "@/lib/proxy-page-title";
@@ -29,42 +29,36 @@ export default function StyledModal({
   pageTitle,
 }: PROPS) {
   const [url, setUrl] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const addItem = useAppStore((state) => state.addItem);
 
   const handleSubmit = async (onClose: () => void) => {
     setAdding(true);
-    if (!url) {
-      setError(true);
+    const proxy = url.trim();
+
+    if (!proxy) {
+      setError("Enter a site URL to continue.");
       setAdding(false);
 
       return;
     }
-    if (url) {
-      const requestOptions = {
-        method: "POST",
-        redirect: "follow",
-      };
 
-      const type = pageTitleToProxyType(pageTitle);
-      const proxy = url.trim();
+    const added = await addProxy({
+      type: pageTitleToProxyType(pageTitle),
+      proxy,
+    });
 
-      const res = await fetch(
-        manageOriginUrl({ url: proxy, type, request: "add" }),
-        requestOptions as RequestInit,
-      );
-
-      if (res.ok) {
-        addItem(url);
-
-        onClose();
-      } else {
-        setError(true);
-      }
-      setAdding(false);
+    if (added) {
+      addItem(proxy);
+      setUrl("");
+      setError(null);
+      onClose();
+    } else {
+      setError("Could not add that origin. Try again.");
     }
+    setAdding(false);
   };
 
   return (
@@ -114,15 +108,13 @@ export default function StyledModal({
                     input: "text-sm",
                     label: "text-sm font-medium text-foreground",
                   }}
-                  errorMessage={
-                    error ? "Enter a valid URL to continue." : undefined
-                  }
-                  isInvalid={error}
+                  errorMessage={error ?? undefined}
+                  isInvalid={Boolean(error)}
                   label="Site URL"
                   labelPlacement="outside"
                   placeholder="example.com or https://example.com"
                   onValueChange={(value) => {
-                    error && setError(false);
+                    error && setError(null);
                     setUrl(value);
                   }}
                 />

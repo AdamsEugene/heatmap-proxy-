@@ -80,11 +80,22 @@ export async function addProxy(params: ADD_PROXY) {
       return false;
     }
 
-    const json = (await res.json().catch(() => null)) as
-      | { data?: unknown }
-      | null;
+    const json = (await res.json().catch(() => null)) as {
+      status?: string;
+      result?: string;
+      success?: boolean;
+    } | null;
 
-    return json?.data ?? false;
+    if (
+      json &&
+      (json.status === "error" ||
+        json.result === "error" ||
+        json.success === false)
+    ) {
+      return false;
+    }
+
+    return true;
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : String(cause);
     logManageOriginFailure(`manageorigin add failed: ${detail}`);
